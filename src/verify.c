@@ -37,10 +37,11 @@ static char **lines(const char *cmd, int objdump, size_t *n)
 		} else if (objdump) {
 			/* "  idx name size ..." section rows */
 			int idx;
-			char name[512], size[32];
-			if (sscanf(s, " %d %511s %31s", &idx, name, size) != 3)
+			char name[512], size[32], v[32], l[32], off[32], al[32];
+			if (sscanf(s, " %d %511s %31s %31s %31s %31s %31s", &idx, name,
+					size, v, l, off, al) != 7)
 				continue;
-			snprintf(key, sizeof(key), "%s %s", name, size);
+			snprintf(key, sizeof(key), "%s %s %s", name, al, size);
 			s = key;
 		} else {
 			/* "addr type name": keep name (strip @version noise kept) */
@@ -68,16 +69,22 @@ static char **lines(const char *cmd, int objdump, size_t *n)
 	return v;
 }
 
-/* sections: "name size" rows; sizes may differ by alignment padding only */
+/* symbols in the file: a reorder adds at most one alignment gap per symbol */
+static size_t nsyms;
+
+/* sections: "name 2**align size" rows; every symbol already kept its size,
+ * so a size may differ only by the padding a reorder can introduce */
 static int rowcmp(const char *x, const char *y, int tol)
 {
 	if (!tol)
 		return strcmp(x, y);
+	const char *p = strstr(x, " 2**");
+	long slack = p ? (1L << atoi(p + 4)) * (long)nsyms : 0;
 	const char *sx = strrchr(x, ' '), *sy = strrchr(y, ' ');
 	if (!sx || !sy || sx - x != sy - y || strncmp(x, y, sx - x))
 		return 1;
 	long a = strtol(sx + 1, NULL, 16), b = strtol(sy + 1, NULL, 16);
-	return (a > b ? a - b : b - a) >= 16;
+	return (a > b ? a - b : b - a) > slack;
 }
 
 static int same(char **a, size_t na, char **b, size_t nb, const char **diff,
@@ -137,6 +144,8 @@ static int compare(const char *what, const char *tool, const char *fb,
 	char **b = run2(tool, fb, out, objdump, &nb);
 	const char *d = NULL;
 	int ok = -1;
+	if (objdump == 2 && a)
+		nsyms = na;
 	if (a && b)
 		ok = same(a, na, b, nb, &d, objdump == 1);
 	if (ok == 0)
