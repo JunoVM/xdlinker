@@ -14,7 +14,12 @@ $(B)/xdiv-cc: $(B)/wrap.o $(COMMON)
 	$(CC) $(CFLAGS) -o $@ $^
 $(B)/xdiv-c++ $(B)/xdiv-ld: $(B)/xdiv-cc
 	ln -sf xdiv-cc $@
-test: all
+$(B)/unit: tests/unit.c src/prng.c src/seed.c src/*.h | $(B)
+	$(CC) $(CFLAGS) -o $@ tests/unit.c
+unit: $(B)/unit
+	$(B)/unit
+test: all unit
+	$(B)/unit
 	sh tests/run.sh
 clean:
 	rm -rf $(B)
