@@ -65,6 +65,7 @@ int main(int argc, char **argv)
 	const char *me = basename(self);
 	int isld = !strcmp(me, "xdlinker-ld");
 	const char *drv;
+	int launched = 0;
 
 	if (!isld) {
 		drv = !strcmp(me, "xdlinker-c++")
@@ -78,14 +79,33 @@ int main(int argc, char **argv)
 			drv = argv[2];
 			argv += 2;
 			argc -= 2;
+			launched = 1;
 		}
 	}
 
-	char **na = calloc(argc + 4, sizeof(*na));
+	char *dbuf = NULL;
+	char *dws[16] = {0};
+	int ndw = 0;
+	if (!launched && strpbrk(drv, " \t")) {
+		dbuf = strdup(drv);
+		if (!dbuf)
+			die("out of memory");
+		for (char *w = strtok(dbuf, " \t"); w; w = strtok(NULL, " \t")) {
+			if (ndw >= 16)
+				die("driver has too many words");
+			dws[ndw++] = w;
+		}
+		if (ndw)
+			drv = dws[0];
+	}
+
+	char **na = calloc(argc + 4 + (ndw ? ndw - 1 : 0), sizeof(*na));
 	if (!na)
 		die("out of memory");
 	int n = 0;
 	na[n++] = (char *)drv;
+	for (int i = 1; i < ndw; i++)
+		na[n++] = dws[i];
 	if (!isld) {
 		na[n++] = "-ffunction-sections";
 		na[n++] = "-fdata-sections";
