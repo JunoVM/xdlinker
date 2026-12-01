@@ -23,7 +23,18 @@ static char **lines(const char *cmd, int objdump, size_t *n)
 		while (e > s && (e[-1] == '\n' || e[-1] == '\r'))
 			*--e = 0;
 		char key[4200];
-		if (objdump) {
+		if (objdump == 2) {
+			/* nm -S: "addr size type name" or "addr type name" */
+			char a[64], b[64], c[64], name[1024];
+			int k = sscanf(s, "%63s %63s %63s %1023s", a, b, c, name);
+			if (k == 4)
+				snprintf(key, sizeof(key), "%s %s %s", name, c, b);
+			else if (k == 3)
+				snprintf(key, sizeof(key), "%s %s -", c, b);
+			else
+				continue;
+			s = key;
+		} else if (objdump) {
 			/* "  idx name size ..." section rows */
 			int idx;
 			char name[512], size[32];
@@ -127,7 +138,7 @@ static int compare(const char *what, const char *tool, const char *fb,
 	const char *d = NULL;
 	int ok = -1;
 	if (a && b)
-		ok = same(a, na, b, nb, &d, objdump);
+		ok = same(a, na, b, nb, &d, objdump == 1);
 	if (ok == 0)
 		printf("FAIL verify - %s differ (first: %s)\n", what, d);
 	else if (ok < 0)
@@ -144,8 +155,13 @@ int xdl_verify(const char *ref, const char *out)
 	if (!compare("exported symbols", "nm -D --defined-only",
 			"nm --defined-only", ref, out, 0))
 		return 1;
+	/* every symbol keeps its own size and type: a reorder moves symbols but
+	 * never resizes one, so only the padding between them may change */
+	if (!compare("symbol sizes", "nm -S --defined-only",
+			"nm -D -S --defined-only", ref, out, 2))
+		return 1;
 	if (!compare("sections", "objdump -h", NULL, ref, out, 1))
 		return 1;
-	printf("PASS verify - same symbols and sections\n");
+	printf("PASS verify - same symbols, symbol sizes and sections\n");
 	return 0;
 }

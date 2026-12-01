@@ -7,6 +7,7 @@
 #  abi-unchanged      exported dynamic symbols identical across seeds (shared lib sample)
 #  behaviour          sample program output identical across seeds
 #  verify-permutation xdlinker verify REF OUT passes; fails on a tampered section
+#  verify-resized     xdlinker verify fails when one function changes size
 #  verify-double      xdlinker build --verify passes; fails when the build is nondeterministic
 #  no-seed-leak       seed bytes (hex/raw) not in build tree, env dumps, argv, logs, diversity.json
 #  adapter-make / adapter-cmake / adapter-meson  sample project builds and differs per seed
@@ -104,6 +105,16 @@ if "$XDLINKER" verify "$W/e1/libsample.so" "$W/e2/libsample.so" >"$W/v.log" 2>&1
 	fi
 else
 	fail verify-permutation "$(cat "$W/v.log")"
+fi
+
+# verify-resized: one function grows by a few bytes, less than the padding slack
+mkdir -p "$W/rs" && sed 's/return 38;/volatile int v = 38; return v;/' "$SRC/lib.c" >"$W/rs/lib.c"
+cc -O2 -fPIC -ffunction-sections -shared -o "$W/rs/ref.so" "$SRC/lib.c" \
+	&& cc -O2 -fPIC -ffunction-sections -shared -I"$SRC" -o "$W/rs/mod.so" "$W/rs/lib.c"
+if "$XDLINKER" verify "$W/rs/ref.so" "$W/rs/mod.so" >"$W/rs.log" 2>&1; then
+	fail verify-resized "a resized function was accepted"
+else
+	pass verify-resized "$(head -1 "$W/rs.log")"
 fi
 
 # verify-double
