@@ -1,9 +1,9 @@
 /* Copyright 2026, Dario Casalinuovo. All rights reserved. */
-/* xdiv-cc / xdiv-c++ / xdiv-ld, picked by basename(argv[0]).
- * cc/c++: add -ffunction-sections -fdata-sections, exec XDIV_CC/XDIV_CXX.
+/* xdlinker-cc / xdlinker-c++ / xdlinker-ld, picked by basename(argv[0]).
+ * cc/c++: add -ffunction-sections -fdata-sections, exec XDLINKER_CC/XDLINKER_CXX.
  * ld: if linking (no -c/-S/-E), write the ordering file to a memfd
  * exposed as /proc/self/fd/N, add the linker option, exec the driver.
- * No XDIV_SEED_FD: exec the real tool unchanged. */
+ * No XDLINKER_SEED_FD: exec the real tool unchanged. */
 #define _GNU_SOURCE
 #include "seed.h"
 #include "prng.h"
@@ -19,14 +19,14 @@
 
 static void die(const char *what)
 {
-	fprintf(stderr, "xdiv-ld: %s\n", what);
+	fprintf(stderr, "xdlinker-ld: %s\n", what);
 	exit(1);
 }
 
 static void run(const char *drv, char **argv)
 {
 	execvp(drv, argv);
-	fprintf(stderr, "xdiv-ld: exec %s: %s\n", drv, strerror(errno));
+	fprintf(stderr, "xdlinker-ld: exec %s: %s\n", drv, strerror(errno));
 	exit(1);
 }
 
@@ -36,23 +36,23 @@ static const char *envor(const char *name, const char *def)
 	return v && *v ? v : def;
 }
 
-enum xdiv_linker xdiv_detect_linker(const char *driver, char *const argv[])
+enum xdl_linker xdl_detect_linker(const char *driver, char *const argv[])
 {
 	for (char *const *a = argv; *a; a++) {
 		if (!strncmp(*a, "-fuse-ld=", 9))
-			return strstr(*a, "lld") ? XDIV_LD_LLD
+			return strstr(*a, "lld") ? XDLINKER_LD_LLD
 				: strstr(*a, "bfd") || !strcmp(*a, "-fuse-ld=ld")
-				? XDIV_LD_BFD : XDIV_LD_UNKNOWN;
+				? XDLINKER_LD_BFD : XDLINKER_LD_UNKNOWN;
 	}
 	char cmd[1024], buf[512];
 	snprintf(cmd, sizeof(cmd), "'%s' -print-prog-name=ld 2>/dev/null", driver);
 	FILE *f = popen(cmd, "r");
 	if (!f)
-		return XDIV_LD_UNKNOWN;
-	enum xdiv_linker r = XDIV_LD_UNKNOWN;
+		return XDLINKER_LD_UNKNOWN;
+	enum xdl_linker r = XDLINKER_LD_UNKNOWN;
 	if (fgets(buf, sizeof(buf), f))
-		r = strstr(buf, "lld") ? XDIV_LD_LLD
-			: strstr(buf, "gold") ? XDIV_LD_UNKNOWN : XDIV_LD_BFD;
+		r = strstr(buf, "lld") ? XDLINKER_LD_LLD
+			: strstr(buf, "gold") ? XDLINKER_LD_UNKNOWN : XDLINKER_LD_BFD;
 	pclose(f);
 	return r;
 }
@@ -63,17 +63,17 @@ int main(int argc, char **argv)
 	if (!self)
 		die("out of memory");
 	const char *me = basename(self);
-	int isld = !strcmp(me, "xdiv-ld");
+	int isld = !strcmp(me, "xdlinker-ld");
 	const char *drv;
 
 	if (!isld) {
-		drv = !strcmp(me, "xdiv-c++")
-			? envor("XDIV_CXX", "c++") : envor("XDIV_CC", "cc");
+		drv = !strcmp(me, "xdlinker-c++")
+			? envor("XDLINKER_CXX", "c++") : envor("XDLINKER_CC", "cc");
 	} else {
-		drv = getenv("XDIV_LD_DRIVER");
+		drv = getenv("XDLINKER_LD_DRIVER");
 		if (!drv || !*drv)
-			drv = envor("XDIV_CC", "cc");
-		/* as a CMake linker launcher: xdiv-ld --launched DRIVER args... */
+			drv = envor("XDLINKER_CC", "cc");
+		/* as a CMake linker launcher: xdlinker-ld --launched DRIVER args... */
 		if (argc > 2 && !strcmp(argv[1], "--launched")) {
 			drv = argv[2];
 			argv += 2;
@@ -93,10 +93,10 @@ int main(int argc, char **argv)
 	for (int i = 1; i < argc; i++)
 		na[n++] = argv[i];
 
-	unsigned char seed[XDIV_SEED_LEN];
-	int r = xdiv_seed_get(seed);
+	unsigned char seed[XDLINKER_SEED_LEN];
+	int r = xdl_seed_get(seed);
 	if (r < 0) {
-		fprintf(stderr, "xdiv-ld: seed: %s\n", strerror(-r));
+		fprintf(stderr, "xdlinker-ld: seed: %s\n", strerror(-r));
 		return 1;
 	}
 	int compile = 0;
@@ -112,30 +112,30 @@ int main(int argc, char **argv)
 	}
 	if (r == 1 || compile) {
 		if (r == 0)
-			xdiv_wipe(seed, sizeof(seed));
+			xdl_wipe(seed, sizeof(seed));
 		run(drv, na);
 	}
 
 	char *o = strdup(out);
 	if (!o)
 		die("out of memory");
-	struct xdiv_prng *p = xdiv_prng_new(seed, sizeof(seed), basename(o));
-	xdiv_wipe(seed, sizeof(seed));
+	struct xdl_prng *p = xdl_prng_new(seed, sizeof(seed), basename(o));
+	xdl_wipe(seed, sizeof(seed));
 	if (!p)
 		die("prng init failed");
-	int fd = memfd_create("xdiv-order", 0);
+	int fd = memfd_create("xdlinker-order", 0);
 	if (fd < 0)
 		die("memfd_create failed");
-	enum xdiv_linker ld = xdiv_detect_linker(drv, na);
-	r = xdiv_write_order(ld, na, p, fd);
-	xdiv_prng_free(p);
+	enum xdl_linker ld = xdl_detect_linker(drv, na);
+	r = xdl_write_order(ld, na, p, fd);
+	xdl_prng_free(p);
 	if (r < 0) {
-		fprintf(stderr, "xdiv-ld: order: %s\n", strerror(-r));
+		fprintf(stderr, "xdlinker-ld: order: %s\n", strerror(-r));
 		return 1;
 	}
 	char opt[96];
 	snprintf(opt, sizeof(opt), "-Wl,--%s-ordering-file=/proc/self/fd/%d",
-		ld == XDIV_LD_LLD ? "symbol" : "section", fd);
+		ld == XDLINKER_LD_LLD ? "symbol" : "section", fd);
 	na[n] = opt;
 	run(drv, na);
 	return 1;

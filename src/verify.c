@@ -139,7 +139,7 @@ static int compare(const char *what, const char *tool, const char *fb,
 	return ok == 1;
 }
 
-int xdiv_verify(const char *ref, const char *out)
+int xdl_verify(const char *ref, const char *out)
 {
 	if (!compare("exported symbols", "nm -D --defined-only",
 			"nm --defined-only", ref, out, 0))

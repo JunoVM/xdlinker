@@ -1,5 +1,5 @@
 /* Copyright 2026, Dario Casalinuovo. All rights reserved. */
-/* Seed handling: getrandom into a sealed memfd, fd handoff via XDIV_SEED_FD. */
+/* Seed handling: getrandom into a sealed memfd, fd handoff via XDLINKER_SEED_FD. */
 #define _GNU_SOURCE
 #include "seed.h"
 #include "prng.h"
@@ -23,15 +23,15 @@ static int hexval(unsigned char c)
 	return -1;
 }
 
-static int xdiv_seed_to_memfd(const unsigned char buf[XDIV_SEED_LEN])
+static int xdl_seed_to_memfd(const unsigned char buf[XDLINKER_SEED_LEN])
 {
 	/* MFD_ALLOW_SEALING, without MFD_CLOEXEC: the fd is passed to exec */
-	int fd = memfd_create("xdiv-seed", MFD_ALLOW_SEALING);
+	int fd = memfd_create("xdlinker-seed", MFD_ALLOW_SEALING);
 	if (fd < 0)
 		return -errno;
-	ssize_t n = write(fd, buf, XDIV_SEED_LEN);
-	explicit_bzero((void *)buf, XDIV_SEED_LEN);
-	if (n != XDIV_SEED_LEN) {
+	ssize_t n = write(fd, buf, XDLINKER_SEED_LEN);
+	explicit_bzero((void *)buf, XDLINKER_SEED_LEN);
+	if (n != XDLINKER_SEED_LEN) {
 		int e = errno;
 		close(fd);
 		return n < 0 ? -(int)e : -EIO;
@@ -50,12 +50,12 @@ static int xdiv_seed_to_memfd(const unsigned char buf[XDIV_SEED_LEN])
 	return fd;
 }
 
-int xdiv_seed_new(void)
+int xdl_seed_new(void)
 {
-	unsigned char buf[XDIV_SEED_LEN];
+	unsigned char buf[XDLINKER_SEED_LEN];
 	size_t got = 0;
-	while (got < XDIV_SEED_LEN) {
-		ssize_t n = getrandom(buf + got, XDIV_SEED_LEN - got, 0);
+	while (got < XDLINKER_SEED_LEN) {
+		ssize_t n = getrandom(buf + got, XDLINKER_SEED_LEN - got, 0);
 		if (n < 0) {
 			if (errno == EINTR)
 				continue;
@@ -63,15 +63,15 @@ int xdiv_seed_new(void)
 		}
 		got += (size_t)n;
 	}
-	return xdiv_seed_to_memfd(buf);
+	return xdl_seed_to_memfd(buf);
 }
 
-int xdiv_seed_from_file(const char *path)
+int xdl_seed_from_file(const char *path)
 {
 	int in = open(path, O_RDONLY);
 	if (in < 0)
 		return -errno;
-	unsigned char buf[2 * XDIV_SEED_LEN];
+	unsigned char buf[2 * XDLINKER_SEED_LEN];
 	explicit_bzero(buf, sizeof(buf));
 	size_t got = 0;
 	while (got < sizeof(buf)) {
@@ -89,10 +89,10 @@ int xdiv_seed_from_file(const char *path)
 		got += (size_t)n;
 	}
 	close(in);
-	unsigned char seed[XDIV_SEED_LEN];
-	if (got == 2 * XDIV_SEED_LEN) {
+	unsigned char seed[XDLINKER_SEED_LEN];
+	if (got == 2 * XDLINKER_SEED_LEN) {
 		/* 64 hex chars: decode */
-		for (int i = 0; i < XDIV_SEED_LEN; i++) {
+		for (int i = 0; i < XDLINKER_SEED_LEN; i++) {
 			int hi = hexval(buf[2 * i]);
 			int lo = hexval(buf[2 * i + 1]);
 			if (hi < 0 || lo < 0) {
@@ -101,19 +101,19 @@ int xdiv_seed_from_file(const char *path)
 			}
 			seed[i] = (unsigned char)(hi << 4 | lo);
 		}
-	} else if (got >= XDIV_SEED_LEN) {
-		memcpy(seed, buf, XDIV_SEED_LEN);
+	} else if (got >= XDLINKER_SEED_LEN) {
+		memcpy(seed, buf, XDLINKER_SEED_LEN);
 	} else {
 		explicit_bzero(buf, sizeof(buf));
 		return -ENODATA;	/* too short */
 	}
 	explicit_bzero(buf, sizeof(buf));
-	return xdiv_seed_to_memfd(seed);
+	return xdl_seed_to_memfd(seed);
 }
 
-int xdiv_seed_get(unsigned char out[XDIV_SEED_LEN])
+int xdl_seed_get(unsigned char out[XDLINKER_SEED_LEN])
 {
-	const char *s = getenv("XDIV_SEED_FD");
+	const char *s = getenv("XDLINKER_SEED_FD");
 	if (!s || !*s)
 		return 1;
 	char *end = NULL;
@@ -121,8 +121,8 @@ int xdiv_seed_get(unsigned char out[XDIV_SEED_LEN])
 	if (!end || *end != '\0' || fd < 0 || fd > 1024 * 1024)
 		return -EINVAL;
 	size_t got = 0;
-	while (got < XDIV_SEED_LEN) {
-		ssize_t n = pread((int)fd, out + got, XDIV_SEED_LEN - got, (off_t)got);
+	while (got < XDLINKER_SEED_LEN) {
+		ssize_t n = pread((int)fd, out + got, XDLINKER_SEED_LEN - got, (off_t)got);
 		if (n < 0) {
 			if (errno == EINTR)
 				continue;
@@ -135,7 +135,7 @@ int xdiv_seed_get(unsigned char out[XDIV_SEED_LEN])
 	return 0;
 }
 
-void xdiv_wipe(void *p, size_t n)
+void xdl_wipe(void *p, size_t n)
 {
 	explicit_bzero(p, n);
 }

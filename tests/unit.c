@@ -64,20 +64,20 @@ static void test_determinism(void)
 {
 	unsigned char seed[32];
 	fill_seed(seed);
-	struct xdiv_prng *a = xdiv_prng_new(seed, 32, "out.bin");
-	struct xdiv_prng *b = xdiv_prng_new(seed, 32, "out.bin");
-	struct xdiv_prng *c = xdiv_prng_new(seed, 32, "other.bin");
+	struct xdl_prng *a = xdl_prng_new(seed, 32, "out.bin");
+	struct xdl_prng *b = xdl_prng_new(seed, 32, "out.bin");
+	struct xdl_prng *c = xdl_prng_new(seed, 32, "other.bin");
 	int same = a && b && c;
 	for (int i = 0; i < 100 && same; i++) {
-		uint64_t va = xdiv_prng_u64(a);
-		if (va != xdiv_prng_u64(b))
+		uint64_t va = xdl_prng_u64(a);
+		if (va != xdl_prng_u64(b))
 			same = 0;
-		if (va == xdiv_prng_u64(c))
+		if (va == xdl_prng_u64(c))
 			same = -1;	/* different domain must differ */
 	}
-	xdiv_prng_free(a);
-	xdiv_prng_free(b);
-	xdiv_prng_free(c);
+	xdl_prng_free(a);
+	xdl_prng_free(b);
+	xdl_prng_free(c);
 	report(same == 1, "prng-deterministic",
 		"same seed+domain gives the same 100 values, other domain differs");
 }
@@ -86,46 +86,46 @@ static void test_below(void)
 {
 	unsigned char seed[32];
 	fill_seed(seed);
-	struct xdiv_prng *p = xdiv_prng_new(seed, 32, "buckets");
+	struct xdl_prng *p = xdl_prng_new(seed, 32, "buckets");
 	uint64_t buckets[10] = { 0 };
 	for (int i = 0; i < 100000; i++)
-		buckets[xdiv_prng_below(p, 10)]++;
+		buckets[xdl_prng_below(p, 10)]++;
 	int ok = p != NULL;
 	for (int i = 0; i < 10 && ok; i++)
 		if (buckets[i] < 9000 || buckets[i] > 11000)
 			ok = 0;
-	xdiv_prng_free(p);
+	xdl_prng_free(p);
 	report(ok, "prng-below-uniform",
 		"below(10) over 100000 draws: every bucket within 9000..11000");
 }
 
 static void test_seed_memfd(void)
 {
-	int fd = xdiv_seed_new();
+	int fd = xdl_seed_new();
 	char env[16];
 	snprintf(env, sizeof(env), "%d", fd);
-	setenv("XDIV_SEED_FD", env, 1);
-	unsigned char got[XDIV_SEED_LEN];
-	int rc = xdiv_seed_get(got);
-	unsigned char viafd[XDIV_SEED_LEN];
-	ssize_t n = pread(fd, viafd, XDIV_SEED_LEN, 0);
-	int ok = fd >= 0 && rc == 0 && n == XDIV_SEED_LEN
-		&& memcmp(got, viafd, XDIV_SEED_LEN) == 0;
+	setenv("XDLINKER_SEED_FD", env, 1);
+	unsigned char got[XDLINKER_SEED_LEN];
+	int rc = xdl_seed_get(got);
+	unsigned char viafd[XDLINKER_SEED_LEN];
+	ssize_t n = pread(fd, viafd, XDLINKER_SEED_LEN, 0);
+	int ok = fd >= 0 && rc == 0 && n == XDLINKER_SEED_LEN
+		&& memcmp(got, viafd, XDLINKER_SEED_LEN) == 0;
 	/* the memfd is sealed: writing must fail with EPERM */
 	errno = 0;
 	ssize_t w = write(fd, "x", 1);
 	report(ok && w < 0 && errno == EPERM, "seed-memfd-sealed",
-		"XDIV_SEED_FD then seed_get matches pread; write fails with EPERM");
+		"XDLINKER_SEED_FD then seed_get matches pread; write fails with EPERM");
 	close(fd);
-	unsetenv("XDIV_SEED_FD");
+	unsetenv("XDLINKER_SEED_FD");
 }
 
 static void test_seed_unset(void)
 {
-	unsetenv("XDIV_SEED_FD");
-	unsigned char got[XDIV_SEED_LEN];
-	report(xdiv_seed_get(got) == 1, "seed-unset",
-		"XDIV_SEED_FD unset: xdiv_seed_get returns 1");
+	unsetenv("XDLINKER_SEED_FD");
+	unsigned char got[XDLINKER_SEED_LEN];
+	report(xdl_seed_get(got) == 1, "seed-unset",
+		"XDLINKER_SEED_FD unset: xdl_seed_get returns 1");
 }
 
 static void test_seed_from_file(void)
@@ -140,18 +140,18 @@ static void test_seed_from_file(void)
 		return;
 	fwrite(hex, 1, 64, f);
 	fclose(f);
-	int hfd = xdiv_seed_from_file("build/seed-hex.tmp");
+	int hfd = xdl_seed_from_file("build/seed-hex.tmp");
 	f = fopen("build/seed-raw.tmp", "w");
 	if (!f)
 		return;
 	fwrite(seed, 1, 32, f);
 	fclose(f);
-	int rfd = xdiv_seed_from_file("build/seed-raw.tmp");
+	int rfd = xdl_seed_from_file("build/seed-raw.tmp");
 	unsigned char a[32], b[32];
 	int ok = hfd >= 0 && rfd >= 0
 		&& pread(hfd, a, 32, 0) == 32 && pread(rfd, b, 32, 0) == 32
 		&& memcmp(a, seed, 32) == 0 && memcmp(b, seed, 32) == 0
-		&& xdiv_seed_from_file("build/seed-hex.tmp1") == -ENOENT;
+		&& xdl_seed_from_file("build/seed-hex.tmp1") == -ENOENT;
 	if (hfd >= 0)
 		close(hfd);
 	if (rfd >= 0)

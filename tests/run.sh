@@ -1,13 +1,13 @@
 #!/bin/sh
 # Copyright 2026, Dario Casalinuovo. All rights reserved.
 # Cases (each prints PASS/FAIL NAME - detail, then SUMMARY):
-#  passthrough        no XDIV_SEED_FD: wrappers produce the same binary as the plain compiler
+#  passthrough        no XDLINKER_SEED_FD: wrappers produce the same binary as the plain compiler
 #  same-seed-same     two builds with one --seed-file are byte-identical
 #  seeds-differ       two ephemeral builds differ in function order (nm -n)
 #  abi-unchanged      exported dynamic symbols identical across seeds (shared lib sample)
 #  behaviour          sample program output identical across seeds
-#  verify-permutation xdiv verify REF OUT passes; fails on a tampered section
-#  verify-double      xdiv build --verify passes; fails when the build is nondeterministic
+#  verify-permutation xdlinker verify REF OUT passes; fails on a tampered section
+#  verify-double      xdlinker build --verify passes; fails when the build is nondeterministic
 #  no-seed-leak       seed bytes (hex/raw) not in build tree, env dumps, argv, logs, diversity.json
 #  adapter-make / adapter-cmake / adapter-meson  sample project builds and differs per seed
 #  bfd and lld paths  bfd tested; lld skipped when ld.lld is absent
@@ -15,7 +15,7 @@
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BIN=$ROOT/build
 SRC=$ROOT/tests/sample
-XDIV=$BIN/xdiv
+XDLINKER=$BIN/xdlinker
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT INT TERM
 P=0; F=0; S=0
@@ -23,12 +23,12 @@ pass() { P=$((P+1)); echo "PASS $1 - $2"; }
 fail() { F=$((F+1)); echo "FAIL $1 - $2"; }
 skip() { S=$((S+1)); echo "SKIP $1 - $2"; }
 export LC_ALL=C
-unset XDIV_SEED_FD XDIV_CC XDIV_CXX XDIV_LD_DRIVER
+unset XDLINKER_SEED_FD XDLINKER_CC XDLINKER_CXX XDLINKER_LD_DRIVER
 funcs() { nm -n "$1" | awk '$2=="T" && $3 ~ /^f[0-9][0-9]$/ {print $3}' | tr '\n' ' '; }
-# mk OUTDIR [seed-file]: build the sample with make under xdiv
+# mk OUTDIR [seed-file]: build the sample with make under xdlinker
 mk() {
 	if [ -n "$2" ]; then sf="--seed-file $2"; else sf=; fi
-	"$XDIV" build $sf --out "$1" -- make -s -C "$SRC" OUT="$1" XDIV_BIN="$BIN" >"$1.log" 2>&1
+	"$XDLINKER" build $sf --out "$1" -- make -s -C "$SRC" OUT="$1" XDLINKER_BIN="$BIN" >"$1.log" 2>&1
 }
 printf '%s' 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff >/dev/null
 # 32 bytes without NUL or newline, as raw and as hex
@@ -48,12 +48,12 @@ cp "$SRC"/lib.c "$SRC"/lib.h "$SRC"/main.c .
 cc -ffunction-sections -fdata-sections -fPIC -c lib.c -o lib.o
 cc -ffunction-sections -fdata-sections -c main.c -o main.o
 cc -shared -o a/libsample.so lib.o && cc -o a/sample main.o -Ldir -La -lsample 2>/dev/null
-"$BIN/xdiv-cc" -fPIC -c lib.c -o lib2.o && "$BIN/xdiv-cc" -c main.c -o main2.o
-"$BIN/xdiv-ld" -shared -o b/libsample.so lib2.o && "$BIN/xdiv-ld" -o b/sample main2.o -La -lsample 2>/dev/null
+"$BIN/xdlinker-cc" -fPIC -c lib.c -o lib2.o && "$BIN/xdlinker-cc" -c main.c -o main2.o
+"$BIN/xdlinker-ld" -shared -o b/libsample.so lib2.o && "$BIN/xdlinker-ld" -o b/sample main2.o -La -lsample 2>/dev/null
 if cmp -s lib.o lib2.o && cmp -s main.o main2.o && cmp -s a/libsample.so b/libsample.so; then
 	pass passthrough "objects and shared lib identical to the plain compiler"
 else
-	fail passthrough "output differs without XDIV_SEED_FD"
+	fail passthrough "output differs without XDLINKER_SEED_FD"
 fi
 cd "$ROOT" || exit 1
 
@@ -93,11 +93,11 @@ else
 fi
 
 # verify-permutation
-if "$XDIV" verify "$W/e1/libsample.so" "$W/e2/libsample.so" >"$W/v.log" 2>&1; then
+if "$XDLINKER" verify "$W/e1/libsample.so" "$W/e2/libsample.so" >"$W/v.log" 2>&1; then
 	cp "$W/e2/libsample.so" "$W/t.so"
 	echo tamper >"$W/extra"
-	objcopy --add-section .xdivx="$W/extra" "$W/e2/libsample.so" "$W/t.so" 2>/dev/null
-	if "$XDIV" verify "$W/e1/libsample.so" "$W/t.so" >"$W/v2.log" 2>&1; then
+	objcopy --add-section .xdlinkerx="$W/extra" "$W/e2/libsample.so" "$W/t.so" 2>/dev/null
+	if "$XDLINKER" verify "$W/e1/libsample.so" "$W/t.so" >"$W/v2.log" 2>&1; then
 		fail verify-permutation "tampered section accepted"
 	else
 		pass verify-permutation "permutation passes, tampered section fails"
@@ -108,10 +108,10 @@ fi
 
 # verify-double
 mkdir "$W/vd"
-if "$XDIV" build --verify --out "$W/vd" -- sh -c 'rm -rf "$1"/*; make -s -C "$2" OUT="$1" XDIV_BIN="$3"' sh "$W/vd" "$SRC" "$BIN" >"$W/vd.log" 2>&1 \
+if "$XDLINKER" build --verify --out "$W/vd" -- sh -c 'rm -rf "$1"/*; make -s -C "$2" OUT="$1" XDLINKER_BIN="$3"' sh "$W/vd" "$SRC" "$BIN" >"$W/vd.log" 2>&1 \
 		&& grep -q '"verify":true' "$W/vd/diversity.json"; then
 	mkdir "$W/vn"
-	if "$XDIV" build --verify --out "$W/vn" -- sh -c 'date +%s%N >"$1/stamp"' sh "$W/vn" >"$W/vn.log" 2>&1; then
+	if "$XDLINKER" build --verify --out "$W/vn" -- sh -c 'date +%s%N >"$1/stamp"' sh "$W/vn" >"$W/vn.log" 2>&1; then
 		fail verify-double "nondeterministic build passed"
 	else
 		pass verify-double "deterministic passes, nondeterministic fails"
@@ -122,8 +122,8 @@ fi
 
 # no-seed-leak
 mkdir "$W/nl"
-"$XDIV" build --seed-file "$W/seed.hex" --out "$W/nl" -- sh -c \
-	'make -s -C "$2" OUT="$1" XDIV_BIN="$3"; env; cat /proc/$$/cmdline | tr "\0" " "' sh "$W/nl" "$SRC" "$BIN" >"$W/nl.log" 2>&1
+"$XDLINKER" build --seed-file "$W/seed.hex" --out "$W/nl" -- sh -c \
+	'make -s -C "$2" OUT="$1" XDLINKER_BIN="$3"; env; cat /proc/$$/cmdline | tr "\0" " "' sh "$W/nl" "$SRC" "$BIN" >"$W/nl.log" 2>&1
 if [ -f "$W/nl/sample" ] && ! grep -rqaF "$HEX" "$W/nl" "$W/nl.log" \
 		&& ! grep -rqaF -f "$W/seed.raw" "$W/nl" "$W/nl.log"; then
 	pass no-seed-leak "hex and raw seed absent from tree, diversity.json and logs"
@@ -133,7 +133,7 @@ fi
 
 # adapter-make
 if [ -f "$W/e1/sample" ] && [ "$(funcs "$W/e1/libsample.so")" != "$(funcs "$W/e2/libsample.so")" ]; then
-	pass adapter-make "mk/xdiv.mk builds, differs per seed"
+	pass adapter-make "mk/xdlinker.mk builds, differs per seed"
 else
 	fail adapter-make "make adapter build failed"
 fi
@@ -142,7 +142,7 @@ fi
 if command -v cmake >/dev/null 2>&1; then
 	ok=1
 	for i in 1 2; do
-		"$XDIV" build -- sh -c 'cmake -S "$1" -B "$2" -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE="$3/cmake/XDivToolchain.cmake" -DXDIV_BIN="$3/build" && cmake --build "$2"' sh "$SRC" "$W/cm$i" "$ROOT" >"$W/cm$i.log" 2>&1 || ok=0
+		"$XDLINKER" build -- sh -c 'cmake -S "$1" -B "$2" -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE="$3/cmake/XDLinkerToolchain.cmake" -DXDLINKER_BIN="$3/build" && cmake --build "$2"' sh "$SRC" "$W/cm$i" "$ROOT" >"$W/cm$i.log" 2>&1 || ok=0
 	done
 	if [ $ok = 1 ] && [ "$("$W/cm1/sample")" = "sum=3135" ] \
 			&& [ "$(funcs "$W/cm1/libsample.so")" != "$(funcs "$W/cm2/libsample.so")" ]; then
@@ -156,10 +156,10 @@ fi
 
 # adapter-meson
 if command -v meson >/dev/null 2>&1 && command -v ninja >/dev/null 2>&1; then
-	sed "s|^xdiv_bin = .*|xdiv_bin = '$BIN'|" "$ROOT/meson/xdiv-native.ini" >"$W/native.ini"
+	sed "s|^xdl_bin = .*|xdl_bin = '$BIN'|" "$ROOT/meson/xdlinker-native.ini" >"$W/native.ini"
 	ok=1
 	for i in 1 2; do
-		"$XDIV" build -- sh -c 'meson setup "$2" "$1" --native-file "$3" && meson compile -C "$2"' sh "$SRC" "$W/me$i" "$W/native.ini" >"$W/me$i.log" 2>&1 || ok=0
+		"$XDLINKER" build -- sh -c 'meson setup "$2" "$1" --native-file "$3" && meson compile -C "$2"' sh "$SRC" "$W/me$i" "$W/native.ini" >"$W/me$i.log" 2>&1 || ok=0
 	done
 	if [ $ok = 1 ] && [ "$("$W/me1/sample")" = "sum=3135" ] \
 			&& [ "$(funcs "$W/me1/libsample.so")" != "$(funcs "$W/me2/libsample.so")" ]; then
@@ -175,7 +175,7 @@ fi
 pass bfd-path "GNU ld section-ordering path exercised above"
 if command -v ld.lld >/dev/null 2>&1; then
 	mkdir "$W/lld"
-	"$XDIV" build -- sh -c 'cd "$1" && "$2/xdiv-cc" -fuse-ld=lld -fPIC -c "$3/lib.c" -o lib.o && XDIV_CC="cc -fuse-ld=lld" "$2/xdiv-ld" -shared -o libsample.so lib.o' sh "$W/lld" "$BIN" "$SRC" >"$W/lld.log" 2>&1 \
+	"$XDLINKER" build -- sh -c 'cd "$1" && "$2/xdlinker-cc" -fuse-ld=lld -fPIC -c "$3/lib.c" -o lib.o && XDLINKER_CC="cc -fuse-ld=lld" "$2/xdlinker-ld" -shared -o libsample.so lib.o' sh "$W/lld" "$BIN" "$SRC" >"$W/lld.log" 2>&1 \
 		&& pass lld-path "lld link with symbol-ordering-file" || fail lld-path "$(tail -3 "$W/lld.log")"
 else
 	skip lld-path "ld.lld not installed"

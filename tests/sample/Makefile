@@ -1,5 +1,5 @@
 # Copyright 2026, Dario Casalinuovo. All rights reserved.
-include $(dir $(lastword $(MAKEFILE_LIST)))../../mk/xdiv.mk
+include $(dir $(lastword $(MAKEFILE_LIST)))../../mk/xdlinker.mk
 OUT ?= out
 all: $(OUT)/sample $(OUT)/libsample.so
 $(OUT):
@@ -9,9 +9,9 @@ $(OUT)/lib.o: lib.c lib.h | $(OUT)
 $(OUT)/main.o: main.c lib.h | $(OUT)
 	$(CC) -c -o $@ main.c
 $(OUT)/libsample.so: $(OUT)/lib.o
-	$(XDIV_BIN)/xdiv-ld -shared -o $@ $<
+	$(XDLINKER_BIN)/xdlinker-ld -shared -o $@ $<
 $(OUT)/sample: $(OUT)/main.o $(OUT)/libsample.so
-	$(XDIV_BIN)/xdiv-ld -o $@ $(OUT)/main.o -L$(OUT) -lsample -Wl,-rpath,'$$ORIGIN'
+	$(XDLINKER_BIN)/xdlinker-ld -o $@ $(OUT)/main.o -L$(OUT) -lsample -Wl,-rpath,'$$ORIGIN'
 clean:
 	rm -rf $(OUT)
 .PHONY: all clean

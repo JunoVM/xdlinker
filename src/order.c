@@ -214,22 +214,22 @@ static void file_collect(struct names *nb, const char *path)
 	free(buf);
 }
 
-static void shuffle(struct xdiv_prng *p, struct names *nb)
+static void shuffle(struct xdl_prng *p, struct names *nb)
 {
 	if (!p)
 		return;
 	for (size_t i = nb->n; i > 1; i--) {
-		size_t j = (size_t)xdiv_prng_below(p, (uint64_t)i);
+		size_t j = (size_t)xdl_prng_below(p, (uint64_t)i);
 		char *t = nb->v[i - 1];
 		nb->v[i - 1] = nb->v[j];
 		nb->v[j] = t;
 	}
 }
 
-int xdiv_write_order(enum xdiv_linker ld, char *const argv[],
-		struct xdiv_prng *p, int fd)
+int xdl_write_order(enum xdl_linker ld, char *const argv[],
+		struct xdl_prng *p, int fd)
 {
-	if (ld != XDIV_LD_BFD && ld != XDIV_LD_LLD)
+	if (ld != XDLINKER_LD_BFD && ld != XDLINKER_LD_LLD)
 		return -EINVAL;
 	struct names nb[XK_COUNT] = { { 0 } };
 	for (char *const *a = argv; *a; a++) {
@@ -240,7 +240,7 @@ int xdiv_write_order(enum xdiv_linker ld, char *const argv[],
 	for (int k = 0; k < XK_COUNT; k++)
 		shuffle(p, &nb[k]);
 	int err = 0;
-	if (ld == XDIV_LD_BFD) {
+	if (ld == XDLINKER_LD_BFD) {
 		for (int k = 0; k < XK_COUNT && !err; k++) {
 			if (dprintf(fd, "%s : {", kind_out[k]) < 0)
 				err = -errno;

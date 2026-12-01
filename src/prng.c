@@ -56,18 +56,18 @@ static void chacha20_block(uint32_t out[16], const uint32_t in[16])
 		out[i] = x[i] + in[i];
 }
 
-struct xdiv_prng {
+struct xdl_prng {
 	uint32_t state[16];		/* 12 = counter, 13..15 = nonce */
 	unsigned char buf[64];
 	size_t off;				/* next keystream byte */
 };
 
-struct xdiv_prng *xdiv_prng_new(const unsigned char *seed, size_t seedlen,
+struct xdl_prng *xdl_prng_new(const unsigned char *seed, size_t seedlen,
 		const char *domain)
 {
 	if (!seed || seedlen < 32 || !domain)
 		return NULL;
-	struct xdiv_prng *p = calloc(1, sizeof(*p));
+	struct xdl_prng *p = calloc(1, sizeof(*p));
 	if (!p)
 		return NULL;
 	static const uint32_t sigma[4] = { 0x61707865, 0x3320646e,
@@ -91,7 +91,7 @@ struct xdiv_prng *xdiv_prng_new(const unsigned char *seed, size_t seedlen,
 	return p;
 }
 
-uint64_t xdiv_prng_u64(struct xdiv_prng *p)
+uint64_t xdl_prng_u64(struct xdl_prng *p)
 {
 	if (p->off + 8 > sizeof(p->buf)) {
 		uint32_t out[16];
@@ -113,19 +113,19 @@ uint64_t xdiv_prng_u64(struct xdiv_prng *p)
 	return v;
 }
 
-uint64_t xdiv_prng_below(struct xdiv_prng *p, uint64_t n)
+uint64_t xdl_prng_below(struct xdl_prng *p, uint64_t n)
 {
 	if (n == 0)
 		return 0;
 	uint64_t lim = UINT64_MAX - UINT64_MAX % n;
 	uint64_t v;
 	do {
-		v = xdiv_prng_u64(p);
+		v = xdl_prng_u64(p);
 	} while (v >= lim);
 	return v % n;
 }
 
-void xdiv_prng_free(struct xdiv_prng *p)
+void xdl_prng_free(struct xdl_prng *p)
 {
 	if (!p)
 		return;
