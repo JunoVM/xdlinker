@@ -1,7 +1,9 @@
 # Copyright 2026, Dario Casalinuovo.
 # SPDX-License-Identifier: LGPL-2.1-or-later
 CC ?= cc
-CFLAGS ?= -O2 -g -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fstack-clash-protection -fcf-protection -fPIE
+# x86 only: GCC refuses it for other targets
+CF_PROT := $(shell $(CC) -fcf-protection -Werror -c -x c /dev/null -o /dev/null >/dev/null 2>&1 && echo -fcf-protection)
+CFLAGS ?= -O2 -g -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fstack-clash-protection $(CF_PROT) -fPIE
 LDFLAGS += -pie -Wl,-z,relro,-z,now,-z,noexecstack
 B = build
 COMMON = $(B)/seed.o $(B)/prng.o $(B)/order.o $(B)/run.o
