@@ -9,6 +9,13 @@ Build-time code-layout diversity for C and C++ that works across build systems. 
 
 Every build gets a different layout, and `diversity.json` says which checks passed. To see it work on a real project, build twice and compare: the binaries differ, `xdlinker verify` accepts the pair, and the exported symbols are identical. juno does exactly this with `make diverse`.
 
+## Install
+
+    make
+    cp -a build/xdlinker build/xdlinker-cc build/xdlinker-c++ build/xdlinker-ld ~/.local/bin/
+
+There's no install target yet. `make` builds `xdlinker` and its wrappers in `build/`; `xdlinker-c++` and `xdlinker-ld` are links to `xdlinker-cc`, which picks its role from the name it was called by, so copy them with `cp -a` to keep the links. The build system adapters (`mk/`, `cmake/`, `meson/`) are used from the checkout.
+
 ## Contract
 
 - **Ephemeral seed.** `xdlinker build -- CMD...` draws 32 bytes from `getrandom(2)`, keeps them in a sealed memfd and passes only the fd number to the build (`XDLINKER_SEED_FD`). The seed is never written to a file, the environment, argv or a log. When CMD exits the memfd is closed and the in-process copy wiped (`explicit_bzero`). `--seed-file F` (public, fixed seed) exists only for reference and audit builds.
@@ -45,6 +52,13 @@ In every case the whole build runs under `xdlinker build -- ...`.
 | `src/verify.c` | the permutation check |
 | `cmake/` `meson/` `mk/` | build system adapters |
 | `tests/` | `run.sh`, `metachar.sh` and `unit.c`, plus a sample project built with each adapter |
+
+## Related projects
+
+- [juno](https://github.com/JunoVM/JunoVM): rootless sandboxes; `make diverse` builds juno through xdlinker so every build has its own layout.
+- [junocode](https://github.com/JunoVM/junocode): an AI coding agent working in juno cells; `make juno` builds it a diversified juno.
+- [junoworks](https://github.com/JunoVM/junoworks): a local web app for workflows of juno cells and agents.
+- [chnonroot](https://github.com/JunoVM/chnonroot): a rootless, hardened `chroot`.
 
 ## Licence
 
