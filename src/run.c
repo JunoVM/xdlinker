@@ -63,7 +63,7 @@ FILE *xdl_run_open(char *const argv[], enum xdl_err e)
 			return f;
 		}
 	}
-	/* no slot: nobody in the tool ever gets this far */
+	/* pid table full */
 	fclose(f);
 	waitpid(pid, NULL, 0);
 	return NULL;

@@ -26,9 +26,7 @@ WEIRD="a'b; touch PWNED"
 cd "$W" || exit 1
 printf 'int f1(void) { return 1; }\n' >lib.c
 
-# no shell ever ran the metacharacters, and the tool behaved (exit 0..2):
-# every output file is also free of "sh: N: ..." diagnostics, which is what
-# the pre-shell code left behind when a name with a quote reached system()/popen()
+# Pass when exit is 0..2 and no output file holds an "sh: N: ..." diagnostic.
 check() {
 	name=$1; detail=$2; st=$3
 	shift 3

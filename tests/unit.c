@@ -1,7 +1,5 @@
 /* Copyright 2026, Dario Casalinuovo. All rights reserved. */
-/* Unit tests. Includes the sources so the static block function and the
- * memfd helper are reachable. Each case prints PASS/FAIL NAME - detail,
- * then SUMMARY. */
+/* Unit tests. Includes the sources to reach their static functions. */
 #define _GNU_SOURCE
 #include "../src/prng.c"
 #include "../src/seed.c"

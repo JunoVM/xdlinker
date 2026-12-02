@@ -1,7 +1,5 @@
 /* Copyright 2026, Dario Casalinuovo. All rights reserved. */
-/* Collect .text/.rodata/.data/.bss input sections from the objects and
- * archives in argv, shuffle them with the keyed PRNG and write the
- * ordering file in the linker's syntax. ELF64 LE parsed directly. */
+/* Section ordering file from the objects and archives in argv. ELF64 LE only. */
 #include "seed.h"
 #include "prng.h"
 #include "order.h"

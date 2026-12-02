@@ -1,10 +1,6 @@
 /* Copyright 2026, Dario Casalinuovo. All rights reserved. */
-/* Run an argv array with fork + execvp: no shell, so no word splitting of
- * the arguments and no metacharacter evaluation. Every caller that used to
- * reach system()/popen() goes through this instead.
- * xdl_run_open() hands back the child's stdout as a FILE * that the caller
- * must drain and then pass to xdl_run_close(). Nothing in the tool runs more
- * than a couple of commands at a time, so the pid table stays small. */
+/* fork + execvp of an argv array: no shell, no word splitting.
+ * The pid table is small, the tool runs only a few commands at a time. */
 #ifndef XDL_RUN_H
 #define XDL_RUN_H
 
