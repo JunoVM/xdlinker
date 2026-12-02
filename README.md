@@ -33,7 +33,8 @@ In every case the whole build runs under `xdlinker build -- ...`.
 | `src/seed.c`, `src/seed.h` | getrandom, sealed memfd, fd handoff, wipe |
 | `src/prng.c`, `src/prng.h` | keyed PRNG (ChaCha20 or SipHash-based) |
 | `src/wrap.c` | the `xdlinker-cc`, `xdlinker-c++` and `xdlinker-ld` personalities (chosen by argv[0]) |
+| `src/run.c`, `src/run.h` | fork + execvp of an argv array, stdout piped back: no shell anywhere |
 | `src/order.c`, `src/order.h` | collect the input sections and write the ordering file |
 | `src/verify.c` | the permutation check |
 | `cmake/` `meson/` `mk/` | build system adapters |
-| `tests/` | `run.sh` plus a sample project built with each adapter |
+| `tests/` | `run.sh`, `metachar.sh` and `unit.c`, plus a sample project built with each adapter |

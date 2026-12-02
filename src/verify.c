@@ -1,4 +1,5 @@
 /* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+#include "run.h"
 #include "verify.h"
 
 #include <stdio.h>
@@ -10,14 +11,13 @@ static int cmpstr(const void *a, const void *b)
 	return strcmp(*(char *const *)a, *(char *const *)b);
 }
 
-/* run a command, return its output lines sorted; NULL on failure */
-static char **lines(const char *cmd, int objdump, size_t *n)
+/* collect the output of an already running command, sorted; NULL on failure
+ * is decided by the caller from the child's exit status */
+static char **lines(FILE *f, int objdump, size_t *n)
 {
-	FILE *f = popen(cmd, "r");
-	if (!f)
-		return NULL;
 	char **v = NULL, buf[4096];
 	size_t cnt = 0, cap = 0;
+	*n = 0;
 	while (fgets(buf, sizeof(buf), f)) {
 		char *s = buf, *e = buf + strlen(buf);
 		while (e > s && (e[-1] == '\n' || e[-1] == '\r'))
@@ -58,13 +58,8 @@ static char **lines(const char *cmd, int objdump, size_t *n)
 		}
 		v[cnt++] = strdup(s);
 	}
-	if (pclose(f) != 0) {
-		for (size_t i = 0; i < cnt; i++)
-			free(v[i]);
-		free(v);
-		return NULL;
-	}
-	qsort(v, cnt, sizeof(*v), cmpstr);
+	if (v)
+		qsort(v, cnt, sizeof(*v), cmpstr);
 	*n = cnt;
 	return v;
 }
@@ -107,32 +102,50 @@ static void freev(char **v, size_t n)
 	free(v);
 }
 
-static char *quote(const char *tool, const char *path)
+/* run "tool path" with no shell: the tool string is split on spaces only and
+ * the path is handed to execvp as one argument, whatever it contains */
+static char **runtool(const char *tool, const char *path, int objdump,
+	size_t *n)
 {
-	size_t l = strlen(tool) + strlen(path) * 4 + 16;
-	char *c = malloc(l), *w = c;
-	w += sprintf(w, "%s '", tool);
-	for (; *path; path++) {
-		if (*path == '\'')
-			w += sprintf(w, "'\\''");
-		else
-			*w++ = *path;
+	size_t slots = 3;
+	for (const char *p = tool; *p; p++)
+		if (*p == ' ')
+			slots++;
+	char **av = calloc(slots, sizeof(*av)), *dup = strdup(tool);
+	if (!av || !dup) {
+		free(av);
+		free(dup);
+		return NULL;
 	}
-	strcpy(w, "' 2>/dev/null");
-	return c;
+	int i = 0;
+	for (char *w = strtok(dup, " "); w; w = strtok(NULL, " "))
+		av[i++] = w;
+	av[i++] = (char *)path;
+	av[i] = NULL;
+
+	char **v = NULL;
+	FILE *f = xdl_run_open(av, XDL_ERR_DEVNULL);
+	if (f) {
+		v = lines(f, objdump, n);
+		int st = xdl_run_close(f);
+		if (st != 0) {
+			if (v)
+				freev(v, *n);
+			v = NULL;
+			*n = 0;
+		}
+	}
+	free(av);
+	free(dup);
+	return v;
 }
 
 static char **run2(const char *tool, const char *fallback, const char *path,
 	int objdump, size_t *n)
 {
-	char *c = quote(tool, path);
-	char **v = lines(c, objdump, n);
-	free(c);
-	if (!v && fallback) {
-		c = quote(fallback, path);
-		v = lines(c, objdump, n);
-		free(c);
-	}
+	char **v = runtool(tool, path, objdump, n);
+	if (!v && fallback)
+		v = runtool(fallback, path, objdump, n);
 	return v;
 }
 

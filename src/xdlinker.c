@@ -3,11 +3,11 @@
  * xdlinker verify REF OUT                               permutation check
  * xdlinker version */
 #define _GNU_SOURCE
+#include "run.h"
 #include "seed.h"
 #include "verify.h"
 
 #include <dirent.h>
-#include <stdarg.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,16 +32,6 @@ static int runcmd(char **cmd)
 	if (waitpid(pid, &st, 0) < 0)
 		return 1;
 	return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
-}
-
-static int sh(const char *fmt, ...)
-{
-	char c[8192];
-	va_list ap;
-	va_start(ap, fmt);
-	vsnprintf(c, sizeof(c), fmt, ap);
-	va_end(ap);
-	return system(c);
 }
 
 static int filecmp(const char *a, const char *b)
@@ -96,27 +86,46 @@ static int treecmp(const char *a, const char *b)
 	return diff;
 }
 
-static void first_line(const char *cmd, char *out, size_t n)
+/* first line of the command's stdout; no shell, so the argv is taken
+ * verbatim and nothing in it is ever evaluated */
+static void first_line(char *const argv[], enum xdl_err e, char *out, size_t n)
 {
 	out[0] = 0;
-	FILE *f = popen(cmd, "r");
+	FILE *f = xdl_run_open(argv, e);
 	if (!f)
 		return;
 	if (fgets(out, (int)n, f))
 		out[strcspn(out, "\n")] = 0;
-	pclose(f);
+	xdl_run_close(f);
 	for (char *p = out; *p; p++)
 		if (*p == '"' || *p == '\\')
 			*p = ' ';
 }
 
+/* a driver variable may carry its own flags ("cc -m32"): split it on spaces
+ * the way the shell used to, and on nothing else */
+static int words(char *buf, size_t n, const char *s, char **av, int max)
+{
+	for (int j = 0; j < max; j++)
+		av[j] = NULL;
+	snprintf(buf, n, "%s", s);
+	int i = 0;
+	for (char *w = strtok(buf, " "); w && i + 1 < max; w = strtok(NULL, " "))
+		av[i++] = w;
+	return i;
+}
+
 static void write_json(const char *dir, const char *verify)
 {
-	char cc[512], ld[512], cmd[600], path[4096];
+	char cc[512], ld[512], wbuf[512], path[4096];
+	char *ccav[32];
+	char *ldav[] = { "ld", "--version", NULL };
 	const char *c = getenv("XDLINKER_CC");
-	snprintf(cmd, sizeof(cmd), "%s --version 2>&1", c && *c ? c : "cc");
-	first_line(cmd, cc, sizeof(cc));
-	first_line("ld --version 2>&1", ld, sizeof(ld));
+	if (!words(wbuf, sizeof(wbuf), c && *c ? c : "cc", ccav,
+			(int)(sizeof(ccav) / sizeof(*ccav))))
+		ccav[0] = "cc";
+	first_line(ccav, XDL_ERR_MERGE, cc, sizeof(cc));
+	first_line(ldav, XDL_ERR_MERGE, ld, sizeof(ld));
 	snprintf(path, sizeof(path), "%s/diversity.json", dir);
 	FILE *f = fopen(path, "w");
 	if (!f) {
@@ -166,7 +175,10 @@ static int cmd_build(int argc, char **argv)
 	if (verify && rc == 0) {
 		char ref[4200];
 		snprintf(ref, sizeof(ref), "%s.xdlinker-ref", out);
-		sh("rm -rf '%s'; cp -a '%s' '%s'", ref, out, ref);
+		char *rmref[] = { "rm", "-rf", ref, NULL };
+		char *cpref[] = { "cp", "-a", (char *)out, ref, NULL };
+		xdl_run(rmref);
+		xdl_run(cpref);
 		rc = runcmd(cmd);
 		if (rc == 0) {
 			if (treecmp(out, ref)) {
@@ -175,7 +187,7 @@ static int cmd_build(int argc, char **argv)
 				vstr = "false";
 			} else {
 				vstr = "true";
-				sh("rm -rf '%s'", ref);
+				xdl_run(rmref);
 			}
 		}
 	}

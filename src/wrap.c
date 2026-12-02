@@ -5,6 +5,7 @@
  * exposed as /proc/self/fd/N, add the linker option, exec the driver.
  * No XDLINKER_SEED_FD: exec the real tool unchanged. */
 #define _GNU_SOURCE
+#include "run.h"
 #include "seed.h"
 #include "prng.h"
 #include "order.h"
@@ -44,16 +45,16 @@ enum xdl_linker xdl_detect_linker(const char *driver, char *const argv[])
 				: strstr(*a, "bfd") || !strcmp(*a, "-fuse-ld=ld")
 				? XDLINKER_LD_BFD : XDLINKER_LD_UNKNOWN;
 	}
-	char cmd[1024], buf[512];
-	snprintf(cmd, sizeof(cmd), "'%s' -print-prog-name=ld 2>/dev/null", driver);
-	FILE *f = popen(cmd, "r");
+	char buf[512];
+	char *av[] = { (char *)driver, "-print-prog-name=ld", NULL };
+	FILE *f = xdl_run_open(av, XDL_ERR_DEVNULL);
 	if (!f)
 		return XDLINKER_LD_UNKNOWN;
 	enum xdl_linker r = XDLINKER_LD_UNKNOWN;
 	if (fgets(buf, sizeof(buf), f))
 		r = strstr(buf, "lld") ? XDLINKER_LD_LLD
 			: strstr(buf, "gold") ? XDLINKER_LD_UNKNOWN : XDLINKER_LD_BFD;
-	pclose(f);
+	xdl_run_close(f);
 	return r;
 }
 
