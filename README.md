@@ -2,6 +2,13 @@
 
 Build-time code-layout diversity for C and C++ that works across build systems. Each build gets a fresh layout: functions and data are placed in a seeded random order, so an exploit tuned against one build does not carry over to another. The exported ABI never changes.
 
+## Quick start
+
+    make && make test
+    build/xdlinker build -- make CC=$PWD/build/xdlinker-cc
+
+Every build gets a different layout, and `diversity.json` says which checks passed. To see it work on a real project, build twice and compare: the binaries differ, `xdlinker verify` accepts the pair, and the exported symbols are identical. juno does exactly this with `make diverse`.
+
 ## Contract
 
 - **Ephemeral seed.** `xdlinker build -- CMD...` draws 32 bytes from `getrandom(2)`, keeps them in a sealed memfd and passes only the fd number to the build (`XDLINKER_SEED_FD`). The seed is never written to a file, the environment, argv or a log. When CMD exits the memfd is closed and the in-process copy wiped (`explicit_bzero`). `--seed-file F` (public, fixed seed) exists only for reference and audit builds.
