@@ -45,3 +45,7 @@ In every case the whole build runs under `xdlinker build -- ...`.
 | `src/verify.c` | the permutation check |
 | `cmake/` `meson/` `mk/` | build system adapters |
 | `tests/` | `run.sh`, `metachar.sh` and `unit.c`, plus a sample project built with each adapter |
+
+## Licence
+
+LGPL-2.1-or-later. See `LICENSE`.
