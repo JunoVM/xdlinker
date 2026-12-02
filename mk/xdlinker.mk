@@ -1,4 +1,5 @@
-# Copyright 2026, Dario Casalinuovo. All rights reserved.
+# Copyright 2026, Dario Casalinuovo.
+# SPDX-License-Identifier: LGPL-2.1-or-later
 # usage: include this, run make under `xdlinker build -- make`
 XDLINKER_BIN ?= $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))/../build
 CC := $(XDLINKER_BIN)/xdlinker-cc

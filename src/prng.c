@@ -1,4 +1,5 @@
-/* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+/* Copyright 2026, Dario Casalinuovo.
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
 /* Keyed PRNG: ChaCha20 block function (RFC 8439), key = seed, nonce from
  * two FNV-1a-64 hashes of the domain string. */
 #include "seed.h"

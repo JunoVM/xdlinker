@@ -1,4 +1,5 @@
-/* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+/* Copyright 2026, Dario Casalinuovo.
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
 #ifndef XDL_PRNG_H
 #define XDL_PRNG_H
 #include <stdint.h>

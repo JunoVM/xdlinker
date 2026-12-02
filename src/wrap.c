@@ -1,4 +1,5 @@
-/* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+/* Copyright 2026, Dario Casalinuovo.
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
 /* xdlinker-cc / xdlinker-c++ / xdlinker-ld, picked by basename(argv[0]).
  * cc/c++: add -ffunction-sections -fdata-sections, exec XDLINKER_CC/XDLINKER_CXX.
  * ld: if linking (no -c/-S/-E), write the ordering file to a memfd

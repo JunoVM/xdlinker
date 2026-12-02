@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copyright 2026, Dario Casalinuovo. All rights reserved.
+# Copyright 2026, Dario Casalinuovo.
+# SPDX-License-Identifier: LGPL-2.1-or-later
 # No shell is ever handed a tool-controlled string: a path or driver name
 # carrying ' ; and a space (a'b; touch PWNED) must be passed to execvp
 # verbatim, so it can neither run touch nor break the command line.

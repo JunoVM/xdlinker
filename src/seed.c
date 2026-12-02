@@ -1,4 +1,5 @@
-/* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+/* Copyright 2026, Dario Casalinuovo.
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
 /* Seed handling: getrandom into a sealed memfd, fd handoff via XDLINKER_SEED_FD. */
 #define _GNU_SOURCE
 #include "seed.h"

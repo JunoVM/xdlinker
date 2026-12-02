@@ -1,4 +1,5 @@
-/* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+/* Copyright 2026, Dario Casalinuovo.
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
 /* Unit tests. Includes the sources to reach their static functions. */
 #define _GNU_SOURCE
 #include "../src/prng.c"

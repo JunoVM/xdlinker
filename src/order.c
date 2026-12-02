@@ -1,4 +1,5 @@
-/* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+/* Copyright 2026, Dario Casalinuovo.
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
 /* Section ordering file from the objects and archives in argv. ELF64 LE only. */
 #include "seed.h"
 #include "prng.h"

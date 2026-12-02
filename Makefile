@@ -1,4 +1,5 @@
-# Copyright 2026, Dario Casalinuovo. All rights reserved.
+# Copyright 2026, Dario Casalinuovo.
+# SPDX-License-Identifier: LGPL-2.1-or-later
 CC ?= cc
 CFLAGS ?= -O2 -g -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fstack-clash-protection -fcf-protection -fPIE
 LDFLAGS += -pie -Wl,-z,relro,-z,now,-z,noexecstack

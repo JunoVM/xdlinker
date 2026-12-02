@@ -1,4 +1,5 @@
-# Copyright 2026, Dario Casalinuovo. All rights reserved.
+# Copyright 2026, Dario Casalinuovo.
+# SPDX-License-Identifier: LGPL-2.1-or-later
 # toolchain file: -DCMAKE_TOOLCHAIN_FILE=.../XDLinkerToolchain.cmake [-DXDLINKER_BIN=dir]
 set(XDLINKER_BIN "${CMAKE_CURRENT_LIST_DIR}/../build" CACHE PATH "dir of the xdlinker binaries")
 set(CMAKE_C_COMPILER "${XDLINKER_BIN}/xdlinker-cc")

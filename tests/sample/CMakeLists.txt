@@ -1,4 +1,5 @@
-# Copyright 2026, Dario Casalinuovo. All rights reserved.
+# Copyright 2026, Dario Casalinuovo.
+# SPDX-License-Identifier: LGPL-2.1-or-later
 cmake_minimum_required(VERSION 3.21)
 project(sample C)
 if(NOT CMAKE_TOOLCHAIN_FILE)

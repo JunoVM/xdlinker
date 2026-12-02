@@ -1,4 +1,5 @@
-/* Copyright 2026, Dario Casalinuovo. All rights reserved. */
+/* Copyright 2026, Dario Casalinuovo.
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
 /* fork + execvp of an argv array: no shell, no word splitting.
  * The pid table is small, the tool runs only a few commands at a time. */
 #ifndef XDL_RUN_H

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copyright 2026, Dario Casalinuovo. All rights reserved.
+# Copyright 2026, Dario Casalinuovo.
+# SPDX-License-Identifier: LGPL-2.1-or-later
 # Cases (each prints PASS/FAIL NAME - detail, then SUMMARY):
 #  passthrough        no XDLINKER_SEED_FD: wrappers produce the same binary as the plain compiler
 #  same-seed-same     two builds with one --seed-file are byte-identical
